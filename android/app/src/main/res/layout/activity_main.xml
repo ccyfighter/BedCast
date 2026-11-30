@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="#121212" android:layout_height="match_parent" android:layout_width="match_parent" xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout android:id="@+id/panelSetup" android:layout_height="match_parent" android:layout_width="match_parent" android:orientation="vertical" android:padding="24dp">
+
+        <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="BedCast 床上投屏" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold"/>
+
+        <TextView android:id="@+id/tvScanStatus" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_width="wrap_content" android:text="正在扫描同一 Wi-Fi 下的电脑..." android:textColor="#AAAAAA" android:textSize="14sp"/>
+
+        <RadioGroup android:id="@+id/rgQuality" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_width="match_parent" android:orientation="horizontal">
+
+            <RadioButton android:checked="true" android:id="@+id/rbPowerSave" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="省电模式 (720p 30fps)" android:textColor="#E0E0E0"/>
+
+            <RadioButton android:id="@+id/rbHighQuality" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="高清流畅 (1080p 60fps)" android:textColor="#E0E0E0"/>
+        </RadioGroup>
+
+        <LinearLayout android:id="@+id/listDiscovered" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_width="match_parent" android:orientation="vertical"/>
+
+        <TextView android:layout_height="wrap_content" android:layout_marginTop="24dp" android:layout_width="wrap_content" android:text="或手动输入电脑局域网 IP：" android:textColor="#AAAAAA" android:textSize="13sp"/>
+
+        <LinearLayout android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_width="match_parent" android:orientation="horizontal">
+
+            <EditText android:background="#242424" android:hint="例如 192.168.1.100" android:id="@+id/etManualIp" android:inputType="textUri" android:layout_height="48dp" android:layout_weight="1" android:layout_width="0dp" android:paddingHorizontal="14dp" android:textColor="#FFFFFF" android:textColorHint="#777777"/>
+
+            <Button android:id="@+id/btnManualConnect" android:layout_height="48dp" android:layout_marginStart="10dp" android:layout_width="wrap_content" android:text="连接"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout android:background="#000000" android:id="@+id/panelPlayer" android:layout_height="match_parent" android:layout_width="match_parent" android:visibility="gone">
+
+        <SurfaceView android:id="@+id/surfaceView" android:layout_gravity="center" android:layout_height="match_parent" android:layout_width="match_parent"/>
+
+        <LinearLayout android:background="#AA1E1E1E" android:gravity="center_vertical" android:id="@+id/overlayControls" android:layout_gravity="top|end" android:layout_height="wrap_content" android:layout_margin="16dp" android:layout_width="wrap_content" android:orientation="horizontal" android:paddingHorizontal="12dp" android:paddingVertical="6dp">
+
+            <TextView android:id="@+id/tvStats" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="连接中..." android:textColor="#E0E0E0" android:textSize="12sp"/>
+
+            <Button android:id="@+id/btnRefreshIdr" android:layout_height="36dp" android:layout_marginStart="10dp" android:layout_width="wrap_content" android:minWidth="0dp" android:paddingHorizontal="10dp" android:text="刷新画面" android:textSize="12sp"/>
+
+            <Button android:backgroundTint="#D32F2F" android:id="@+id/btnDisconnect" android:layout_height="36dp" android:layout_marginStart="8dp" android:layout_width="wrap_content" android:minWidth="0dp" android:paddingHorizontal="12dp" android:text="断开关闭" android:textColor="#FFFFFF" android:textSize="12sp"/>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>
