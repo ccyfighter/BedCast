@@ -1,5 +1,6 @@
 #include "h264_encoder.h"
 #include <wmcodecdsp.h>
+#include <mferror.h>
 #include <cstring>
 
 H264Encoder::~H264Encoder() {

@@ -26,6 +26,8 @@ target_link_libraries(BedCast PRIVATE
     mfuuid
     wmcodecdspuuid
     ole32
+    oleaut32
+    uuid
     ws2_32
     avrt
     shell32

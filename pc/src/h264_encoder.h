@@ -4,6 +4,7 @@
 #include <mfidl.h>
 #include <mftransform.h>
 #include <codecapi.h>
+#include <icodecapi.h>
 #include <wrl/client.h>
 #include <vector>
 #include <cstdint>
