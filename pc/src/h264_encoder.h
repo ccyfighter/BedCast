@@ -4,7 +4,9 @@
 #include <mfidl.h>
 #include <mftransform.h>
 #include <codecapi.h>
+#define CodecAPIEventData CodecAPIEventData_BedCastCompat
 #include <icodecapi.h>
+#undef CodecAPIEventData
 #include <wrl/client.h>
 #include <vector>
 #include <cstdint>
