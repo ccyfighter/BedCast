@@ -302,6 +302,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 }
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
+    EnsureBedCastDpiAwareness();
+
     HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"Global\\BedCastSingleInstanceMutex");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         MessageBoxW(nullptr, L"BedCast 已在系统托盘运行中！", L"BedCast", MB_OK | MB_ICONINFORMATION);

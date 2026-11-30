@@ -2,11 +2,33 @@
 #include <algorithm>
 #include <cstring>
 
+void EnsureBedCastDpiAwareness() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    if (!user32) return;
+
+    // PER_MONITOR_AWARE_V2 = -4。用 void* 签名避免依赖旧 SDK 的类型定义。
+    using SetCtxFn = BOOL(WINAPI*)(void*);
+    auto setCtx = reinterpret_cast<SetCtxFn>(GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
+    if (setCtx) {
+        setCtx(reinterpret_cast<void*>(static_cast<intptr_t>(-4)));
+        return;
+    }
+
+    using SetAwareFn = BOOL(WINAPI*)();
+    auto setAware = reinterpret_cast<SetAwareFn>(GetProcAddress(user32, "SetProcessDPIAware"));
+    if (setAware) setAware();
+}
+
 ScreenCapture::~ScreenCapture() {
     Shutdown();
 }
 
 bool ScreenCapture::Init() {
+    EnsureBedCastDpiAwareness();
     Shutdown();
     if (InitDXGI()) {
         m_useDxgi = true;
@@ -24,6 +46,19 @@ void ScreenCapture::Shutdown() {
     m_context.Reset();
     m_device.Reset();
     m_gdiBuffer.clear();
+
+    if (m_cursorBitmap) {
+        DeleteObject(m_cursorBitmap);
+        m_cursorBitmap = nullptr;
+    }
+    if (m_cursorDC) {
+        DeleteDC(m_cursorDC);
+        m_cursorDC = nullptr;
+    }
+    m_cursorBits = nullptr;
+    m_cursorPixels.clear();
+    m_cursorW = 0;
+    m_cursorH = 0;
 }
 
 bool ScreenCapture::InitDXGI() {
@@ -148,8 +183,108 @@ CaptureStatus ScreenCapture::CaptureGDI(int outWidth, int outHeight, std::vector
     return CaptureStatus::Ok;
 }
 
+void ScreenCapture::EnsureCursorCanvas() {
+    if (m_cursorDC && m_cursorBits) return;
+
+    HDC screen = GetDC(nullptr);
+    m_cursorDC = CreateCompatibleDC(screen);
+    if (!m_cursorDC) {
+        ReleaseDC(nullptr, screen);
+        return;
+    }
+
+    constexpr int CANVAS = 256;
+    BITMAPINFOHEADER bi = {};
+    bi.biSize = sizeof(BITMAPINFOHEADER);
+    bi.biWidth = CANVAS;
+    bi.biHeight = -CANVAS;
+    bi.biPlanes = 1;
+    bi.biBitCount = 32;
+    bi.biCompression = BI_RGB;
+
+    m_cursorBitmap = CreateDIBSection(
+        m_cursorDC, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS,
+        reinterpret_cast<void**>(&m_cursorBits), nullptr, 0);
+
+    if (m_cursorBitmap) {
+        SelectObject(m_cursorDC, m_cursorBitmap);
+    } else {
+        DeleteDC(m_cursorDC);
+        m_cursorDC = nullptr;
+        m_cursorBits = nullptr;
+    }
+    ReleaseDC(nullptr, screen);
+}
+
+void ScreenCapture::PrepareCursor(const uint8_t* bgra, int srcW, int srcH, int srcPitch) {
+    m_cursorW = 0;
+    m_cursorH = 0;
+    m_cursorPixels.clear();
+
+    CURSORINFO ci = {};
+    ci.cbSize = sizeof(ci);
+    if (!GetCursorInfo(&ci) || !(ci.flags & CURSOR_SHOWING) || ci.hCursor == nullptr) {
+        return;
+    }
+
+    ICONINFO ii = {};
+    if (!GetIconInfo(ci.hCursor, &ii)) return;
+    const int hotX = ii.xHotspot;
+    const int hotY = ii.yHotspot;
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+
+    int cw = GetSystemMetrics(SM_CXCURSOR);
+    int ch = GetSystemMetrics(SM_CYCURSOR);
+    if (cw <= 0 || ch <= 0) return;
+    cw = std::min(cw, 128);
+    ch = std::min(ch, 128);
+
+    const int left = ci.ptScreenPos.x - hotX;
+    const int top = ci.ptScreenPos.y - hotY;
+    int x0 = std::max(left, 0);
+    int y0 = std::max(top, 0);
+    const int x1 = std::min(left + cw, srcW);
+    const int y1 = std::min(top + ch, srcH);
+    if (x1 <= x0 || y1 <= y0) return;
+    const int w = x1 - x0;
+    const int h = y1 - y0;
+
+    EnsureCursorCanvas();
+    if (!m_cursorDC || !m_cursorBits) return;
+
+    constexpr int CANVAS = 256;
+
+    // 先把该区域的真实画面拷进画布，GDI 直接把光标合成到背景上，
+    // 这样不依赖 DrawIconEx 在 DIBSection 上是否保留 alpha。
+    for (int y = 0; y < h; ++y) {
+        std::memcpy(
+            m_cursorBits + static_cast<size_t>(y) * CANVAS * 4,
+            bgra + static_cast<size_t>(y0 + y) * srcPitch + static_cast<size_t>(x0) * 4,
+            static_cast<size_t>(w) * 4);
+    }
+
+    // 画布原点对应屏幕 (x0,y0)，图标左上角应落在 (left,top)。
+    DrawIconEx(m_cursorDC, left - x0, top - y0, ci.hCursor, 0, 0, 0, nullptr, DI_NORMAL);
+
+    m_cursorPixels.resize(static_cast<size_t>(w) * h * 4);
+    for (int y = 0; y < h; ++y) {
+        std::memcpy(
+            m_cursorPixels.data() + static_cast<size_t>(y) * w * 4,
+            m_cursorBits + static_cast<size_t>(y) * CANVAS * 4,
+            static_cast<size_t>(w) * 4);
+    }
+
+    m_cursorW = w;
+    m_cursorH = h;
+    m_cursorLeft = x0;
+    m_cursorTop = y0;
+}
+
 void ScreenCapture::ConvertBGRAToNV12(const uint8_t* bgra, int srcW, int srcH, int srcPitch,
                                       uint8_t* nv12, int dstW, int dstH) {
+    PrepareCursor(bgra, srcW, srcH, srcPitch);
+
     uint8_t* yPlane = nv12;
     uint8_t* uvPlane = nv12 + dstW * dstH;
 
@@ -166,6 +301,17 @@ void ScreenCapture::ConvertBGRAToNV12(const uint8_t* bgra, int srcW, int srcH, i
             int b = px[0];
             int g = px[1];
             int r = px[2];
+
+            if (m_cursorW > 0 && sx >= m_cursorLeft && sx < m_cursorLeft + m_cursorW &&
+                sy >= m_cursorTop && sy < m_cursorTop + m_cursorH) {
+                int lx = sx - m_cursorLeft;
+                int ly = sy - m_cursorTop;
+                const uint8_t* cp = m_cursorPixels.data() +
+                    (static_cast<size_t>(ly) * m_cursorW + lx) * 4;
+                r = cp[2];
+                g = cp[1];
+                b = cp[0];
+            }
 
             int y = ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16;
             yRow[dx] = static_cast<uint8_t>(std::clamp(y, 0, 255));
