@@ -17,6 +17,10 @@ class VideoDecoder {
         gotFirstKeyFrame = false
         try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
+            format.setInteger(
+                MediaFormat.KEY_VIDEO_SCALING_MODE,
+                MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT
+            )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             }

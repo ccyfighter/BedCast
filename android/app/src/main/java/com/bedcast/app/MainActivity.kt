@@ -6,18 +6,21 @@ import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -52,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private var isStreaming = false
     private var pendingIp: String? = null
     private var surfaceReady = false
+    private val videoAspect = 16f / 9f
 
     private val streamClient = StreamClient { fps, kbps ->
         mainHandler.post {
@@ -81,6 +85,9 @@ class MainActivity : AppCompatActivity() {
         tvStats = findViewById(R.id.tvStats)
         btnRefreshIdr = findViewById(R.id.btnRefreshIdr)
         btnDisconnect = findViewById(R.id.btnDisconnect)
+
+        applyOverlaySafeArea()
+        panelPlayer.viewTreeObserver.addOnGlobalLayoutListener { fitSurfaceToVideoAspect() }
 
         val prefs = getSharedPreferences("bedcast", Context.MODE_PRIVATE)
         etManualIp.setText(prefs.getString("last_ip", ""))
@@ -122,7 +129,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                fitSurfaceToVideoAspect()
+            }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 surfaceReady = false
@@ -297,6 +306,47 @@ class MainActivity : AppCompatActivity() {
         mainHandler.postDelayed(hideOverlayRunnable, 3500)
     }
 
+    private fun fitSurfaceToVideoAspect() {
+        val parentW = panelPlayer.width
+        val parentH = panelPlayer.height
+        if (parentW <= 0 || parentH <= 0) return
+
+        val w: Int
+        val h: Int
+        if (parentW.toFloat() / parentH > videoAspect) {
+            h = parentH
+            w = (parentH * videoAspect).toInt()
+        } else {
+            w = parentW
+            h = (parentW / videoAspect).toInt()
+        }
+
+        val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != w || lp.height != h || lp.gravity != Gravity.CENTER) {
+            lp.width = w
+            lp.height = h
+            lp.gravity = Gravity.CENTER
+            surfaceView.layoutParams = lp
+        }
+    }
+
+    private fun applyOverlaySafeArea() {
+        ViewCompat.setOnApplyWindowInsetsListener(overlayControls) { v, insets ->
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val base = (16 * resources.displayMetrics.density).toInt()
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            lp.setMargins(
+                base + maxOf(cutout.left, bars.left),
+                base + maxOf(cutout.top, bars.top),
+                base + maxOf(cutout.right, bars.right),
+                base + maxOf(cutout.bottom, bars.bottom)
+            )
+            v.layoutParams = lp
+            insets
+        }
+    }
+
     private fun setImmersiveMode(enable: Boolean) {
         WindowCompat.setDecorFitsSystemWindows(window, !enable)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
@@ -307,5 +357,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
+        ViewCompat.requestApplyInsets(overlayControls)
     }
 }

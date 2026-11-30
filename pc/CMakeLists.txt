@@ -18,6 +18,10 @@ target_compile_definitions(BedCast PRIVATE
     NOMINMAX
 )
 
+if(MSVC)
+    target_compile_options(BedCast PRIVATE /utf-8)
+endif()
+
 target_link_libraries(BedCast PRIVATE
     d3d11
     dxgi
