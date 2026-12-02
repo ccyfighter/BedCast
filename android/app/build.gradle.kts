@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val keystorePass = System.getenv("KEYSTORE_PASS")
+val keyPass = System.getenv("KEY_PASS")
+val hasReleaseSigning = file("release.jks").exists() &&
+    !keystorePass.isNullOrBlank() && !keyPass.isNullOrBlank()
+
 android {
     namespace = "com.bedcast.app"
     compileSdk = 34
@@ -17,12 +22,11 @@ android {
 
     signingConfigs {
         create("release") {
-            val ks = file("release.jks")
-            if (ks.exists()) {
-                storeFile = ks
-                storePassword = System.getenv("KEYSTORE_PASS") ?: "bedcast123"
+            if (hasReleaseSigning) {
+                storeFile = file("release.jks")
+                storePassword = keystorePass!!
                 keyAlias = System.getenv("KEY_ALIAS") ?: "bedcast"
-                keyPassword = System.getenv("KEY_PASS") ?: "bedcast123"
+                keyPassword = keyPass!!
             }
         }
     }
@@ -30,7 +34,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (file("release.jks").exists()) {
+            signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
